@@ -9,14 +9,16 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch the public artifact page
+      - name: Try the frame origin directly
         run: |
           set +e
-          U="https://claude.ai/artifact/QepUs77e9BavfTs8in4oFj"
-          curl -sS -L -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" \
-            -D headers.txt -o page.html -w "status=%{http_code} size=%{size_download} final=%{url_effective}\n" "$U"
-          echo "--- headers"; sed -n '1,40p' headers.txt
-          echo "--- title/iframe"; grep -oiE '<title>[^<]*|<iframe[^>]*' page.html | head -20
-          echo "--- hosts mentioned"; grep -oE 'https?://[a-zA-Z0-9.-]+' page.html | sort | uniq -c | sort -rn | head -40
-          echo "--- usercontent / artifact urls"; grep -oE 'https?://[^"'"'"' <>\\]*(usercontent|artifact|batches)[^"'"'"' <>\\]*' page.html | sort -u | head -40
-          echo "--- head of page"; head -c 1500 page.html
+          H="https://bf89f832-0453-49e9-bc84-b566fc9d1b76.frame.claudeusercontent.com"
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          for p in / /index.html /batches.json /history.json /etch-engine.js; do
+            for mode in plain iframe; do
+              if [ $mode = iframe ]; then X=(-H "Referer: https://claude.ai/" -H "Sec-Fetch-Dest: iframe" -H "Sec-Fetch-Site: cross-site" -H "Sec-Fetch-Mode: navigate"); else X=(); fi
+              curl -sS -A "$UA" "${X[@]}" -D h.txt -o b.bin -w "$p [$mode] status=%{http_code} size=%{size_download} type=%{content_type} redirect=%{redirect_url}\n" "$H$p"
+              grep -iE '^(location|set-cookie|content-security-policy):' h.txt | cut -c1-200
+              head -c 240 b.bin | tr '\n' ' '; echo; echo
+            done
+          done
