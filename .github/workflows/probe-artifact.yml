@@ -1,0 +1,22 @@
+name: Probe artifact files
+on:
+  push:
+    paths: [".github/workflows/probe-artifact.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the public artifact page
+        run: |
+          set +e
+          U="https://claude.ai/artifact/QepUs77e9BavfTs8in4oFj"
+          curl -sS -L -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" \
+            -D headers.txt -o page.html -w "status=%{http_code} size=%{size_download} final=%{url_effective}\n" "$U"
+          echo "--- headers"; sed -n '1,40p' headers.txt
+          echo "--- title/iframe"; grep -oiE '<title>[^<]*|<iframe[^>]*' page.html | head -20
+          echo "--- hosts mentioned"; grep -oE 'https?://[a-zA-Z0-9.-]+' page.html | sort | uniq -c | sort -rn | head -40
+          echo "--- usercontent / artifact urls"; grep -oE 'https?://[^"'"'"' <>\\]*(usercontent|artifact|batches)[^"'"'"' <>\\]*' page.html | sort -u | head -40
+          echo "--- head of page"; head -c 1500 page.html
